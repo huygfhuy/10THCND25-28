@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Class 10TH</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #000; font-family: 'Segoe UI', sans-serif; }
+        #canvas-container { width: 100%; height: 100vh; }
+        
+        #login-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle, #1a2a6c, #000);
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            z-index: 1000; color: white;
+        }
+        .input-box { padding: 15px; border-radius: 30px; border: 2px solid #FFD700; background: rgba(255,255,255,0.1); color: white; font-size: 20px; text-align: center; margin-bottom: 20px; width: 280px; outline: none; }
+        .btn-main { padding: 15px 50px; border-radius: 40px; border: none; background: #ff3838; color: white; font-weight: bold; cursor: pointer; box-shadow: 0 0 20px #ff3838; transition: 0.3s; }
+        .btn-continue { margin-top: 20px; background: #3498db; box-shadow: 0 0 15px #3498db; }
+        
+        #ui-layer { position: absolute; bottom: 30px; width: 100%; text-align: center; pointer-events: none; display: none; }
+        .guide { color: #FFD700; background: rgba(0,0,0,0.8); padding: 10px 25px; border-radius: 30px; border: 1px solid #FFD700; font-size: 13px; }
+
+        #camera-preview { 
+            display: none;
+            position: absolute; 
+            top: 20px; 
+            right: 20px; 
+            width: 180px; 
+            height: 135px; 
+            border: 2px solid #FFD700; 
+            border-radius: 12px; 
+            box-shadow: 0 0 20px rgba(255,215,0,0.4);
+            z-index: 2000;
+            transform: scaleX(-1);
+            background: #111;
+            object-fit: cover;
+        }
+
+        #special-msg {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.95); color: #FFD700; padding: 30px;
+            border: 2px solid #FFD700; border-radius: 20px; text-align: center;
+            box-shadow: 0 0 30px #FFD700; z-index: 4000; display: none;
+            backdrop-filter: blur(10px); width: 300px;
+        }
+
+        #final-content {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 80%; max-width: 500px; padding: 40px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(15px);
+            border-radius: 20px; border: 1px solid rgba(255,215,0,0.3);
+            color: white; text-align: center;
+            opacity: 0; pointer-events: none;
+            transition: opacity 1s ease-in-out;
+            z-index: 3000;
+        }
+        .show-content { opacity: 1 !important; pointer-events: auto !important; }
+
+        .credits {
+            position: absolute; bottom: 15px; right: 15px;
+            color: rgba(255, 255, 255, 0.4); font-size: 11px;
+            letter-spacing: 1px; z-index: 5000; pointer-events: none;
+            text-transform: uppercase;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="login-screen">
+        <h2 style="color: #FFD700;">🌟 GIÁNG SINH LỚP 10TH 🌟</h2>
+        <input type="text" id="userName" class="input-box" placeholder="Nhập họ và tên của bạn">
+        <button class="btn-main" onclick="checkAndStart()">BẮT ĐẦU ✨</button>
+    </div>
+
+    <div class="credits">Design by huygfhuy</div>
+
+    <div id="special-msg">
+        <h3 style="margin-top:0">💡 GỢI Ý BÍ MẬT 💡</h3>
+        <p>Hãy xếp tay thành kí hiệu <b>10TH</b> (Tay tạo chữ T) để triệu hồi điều đặc biệt!</p>
+        <button onclick="closeMsg()" style="padding: 10px 30px; background: #FFD700; color: black; border-radius: 10px; cursor: pointer; border:none; font-weight:bold;">ĐÃ HIỂU</button>
+    </div>
+
+    <div id="final-content">
+        <h1 style="color: #FFD700; margin-bottom: 20px;">🎄 Merry Christmas 10TH! 🎄</h1>
+        <p style="font-size: 18px; line-height: 1.6;">
+            Chào <span id="display-name" style="font-weight: bold; color: #3498db;"></span>,<br><br>
+            Cảm ơn bạn đã là một mảnh ghép tuyệt vời của lớp 10TH. 
+            Chúc bạn một mùa Giáng sinh ấm áp và gặt hái được nhiều điểm 10 như cái tên 10TH nhé!
+        </p>
+        <button class="btn-main btn-continue" onclick="backToNormal()">TIẾP TỤC ➔</button>
+        <p style="margin-top: 20px; font-style: italic; color: #ccc; font-size: 12px;">Forever together ❤️</p>
+    </div>
+
+    <div id="ui-layer">
+        <div class="guide" id="status-guide">Nắm tay: Cây thông | Xòe tay: Ảnh | 2 tay: Trái tim</div>
+    </div>
+
+    <div id="canvas-container"></div>
+    <video class="input_video" style="display:none"></video>
+    <canvas id="camera-preview"></canvas>
+
+    <script>
+        const classData = {
+            "Mai Lê Châu Khanh": [
+                "https://i.postimg.cc/Znmm42sS/download.jpg",
+                "https://i.postimg.cc/Nj3P3TPN/download.jpg",
+                "https://i.postimg.cc/SsNL3xkq/download.jpg",
+                "https://picsum.photos/400/400?random=4",
+                "https://i.postimg.cc/3RVBGHQH/download.png"
+            ],
+            "Phan Đức Huy": [
+                "https://i.postimg.cc/Znmm42sS/download.jpg",
+                "https://i.postimg.cc/Nj3P3TPN/download.jpg",
+                "https://i.postimg.cc/SsNL3xkq/download.jpg",
+                "https://picsum.photos/400/400?random=4",
+                "https://i.postimg.cc/3RVBGHQH/download.png"
+            ]
+        };
+
+        let scene, camera, renderer, groupGold, groupRed;
+        let photoMeshes = [], state = 'TREE', isLocked = false, lockTimer = 0;
+        let userPhotos = [], currentUserName = "";
+        let hasSeenWish = false;
+
+        function checkAndStart() {
+            const nameInput = document.getElementById('userName').value.trim();
+            const foundKey = Object.keys(classData).find(k => k.toLowerCase() === nameInput.toLowerCase());
+            if (foundKey) {
+                currentUserName = foundKey;
+                userPhotos = classData[foundKey];
+                document.getElementById('display-name').innerText = currentUserName;
+                document.getElementById('login-screen').style.display = 'none';
+                document.getElementById('ui-layer').style.display = 'block';
+                document.getElementById('camera-preview').style.display = 'block';
+                init3D(); 
+                startSystem();
+                setTimeout(() => {
+                    if(!isLocked && !hasSeenWish) {
+                        document.getElementById('special-msg').style.display = 'block';
+                    }
+                }, 14000); 
+            } else {
+                alert("Tên không có trong danh sách lớp 10TH rồi!");
+            }
+        }
+
+        function backToNormal() {
+            isLocked = false;
+            hasSeenWish = true;
+            lockTimer = 0;
+            state = 'TREE'; 
+            document.getElementById('final-content').classList.remove('show-content');
+            document.getElementById('status-guide').innerText = "Nắm tay: Cây thông | Xòe tay: Ảnh | 2 tay: Trái tim";
+        }
+
+        function closeMsg() {
+            document.getElementById('special-msg').style.display = 'none';
+        }
+
+        function createCircleTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 128; canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+            const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+            grad.addColorStop(0, 'rgba(255,255,255,1)');
+            grad.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.fillStyle = grad; ctx.fillRect(0, 0, 128, 128);
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        // --- CHỈNH SỬA: CHỮ 10TH TO HƠN VÀ DÃN CÁCH ĐẸP ---
+        function get10THPosition(i, total) {
+            let x, y, z = (Math.random() - 0.5) * 10;
+            const segment = i / total;
+            
+            if (segment < 0.2) { 
+                // Số 1
+                x = -90; 
+                y = (segment / 0.2) * 60 - 30; 
+            } 
+            else if (segment < 0.5) { 
+                // Số 0
+                const angle = ((segment - 0.2) / 0.3) * Math.PI * 2;
+                x = Math.cos(angle) * 35 - 35; 
+                y = Math.sin(angle) * 40;
+            } else if (segment < 0.75) { 
+                // Chữ T
+                if (segment < 0.65) { x = 40; y = ((segment - 0.5) / 0.15) * 60 - 30; }
+                else { x = ((segment - 0.65) / 0.1) * 60 + 10; y = 30; }
+            } else { 
+                // Chữ H
+                if (segment < 0.85) { x = 90; y = ((segment - 0.75) / 0.1) * 60 - 30; }
+                else if (segment < 0.95) { x = 135; y = ((segment - 0.85) / 0.1) * 60 - 30; }
+                else { x = ((segment - 0.95) / 0.05) * 45 + 90; y = 0; }
+            }
+            return { x, y, z };
+        }
+
+        function init3D() {
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 1000);
+            camera.position.z = 150; // Đẩy camera lùi lại một chút để thấy chữ to rõ hơn
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+            const circleTex = createCircleTexture();
+            
+            // TĂNG SỐ LƯỢNG HẠT ĐỂ TRÔNG ĐẶC HƠN
+            groupGold = createParticles(7000, 1.8, '#FFD700', circleTex);
+            groupRed = createParticles(6000, 2.8, '#FF0033', circleTex);
+            
+            const loader = new THREE.TextureLoader();
+            loader.setCrossOrigin('anonymous');
+            userPhotos.forEach((url) => {
+                const m = new THREE.Mesh(new THREE.PlaneGeometry(25, 25), new THREE.MeshBasicMaterial({ map: loader.load(url), transparent: true }));
+                m.visible = false; scene.add(m); photoMeshes.push(m);
+            });
+            animate();
+        }
+
+        function createParticles(count, size, col, tex) {
+            const pos = [], pTree = [], pExplode = [], pHeart = [], pT_Shape = [];
+            for(let i=0; i<count; i++) {
+                const h = Math.random() * 90, y_t = h - 45;
+                const r = (1 - h/90) * 45 * Math.sqrt(Math.random()), t = Math.random() * Math.PI * 2;
+                pTree.push(r * Math.cos(t), y_t, r * Math.sin(t));
+                
+                const rad = 100 * Math.cbrt(Math.random()), phi = Math.acos(2*Math.random()-1), lam = 2*Math.PI*Math.random();
+                pExplode.push(rad*Math.sin(phi)*Math.cos(lam), rad*Math.sin(phi)*Math.sin(lam), rad*Math.cos(phi));
+                
+                // --- CHỈNH SỬA: TRÁI TIM DÀY DẶN (THICKNESS) ---
+                const step = Math.random() * Math.PI * 2;
+                const hx = 16 * Math.pow(Math.sin(step), 3);
+                const hy = 13 * Math.cos(step) - 5 * Math.cos(2*step) - 2 * Math.cos(3*step) - Math.cos(4*step);
+                const thickness = 7; // Độ dày của khối tim
+                pHeart.push(
+                    hx * 3.6 + (Math.random()-0.5) * thickness, 
+                    hy * 3.6 + (Math.random()-0.5) * thickness, 
+                    (Math.random()-0.5) * 12
+                );
+                
+                const pt = get10THPosition(i, count);
+                pT_Shape.push(pt.x, pt.y, pt.z);
+                pos.push(pTree[i*3], pTree[i*3+1], pTree[i*3+2]);
+            }
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+            geo.userData = { tree: pTree, explode: pExplode, heart: pHeart, t_shape: pT_Shape };
+            const p = new THREE.Points(geo, new THREE.PointsMaterial({ size, color: col, map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+            scene.add(p); return p;
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const morph = (group, isGold) => {
+                const p = group.geometry.attributes.position.array;
+                const targetPos = group.geometry.userData[state.toLowerCase()];
+                for(let i=0; i<p.length; i++) p[i] += (targetPos[i] - p[i]) * 0.08;
+                group.geometry.attributes.position.needsUpdate = true;
+                if (state === 'T_SHAPE') group.material.color.set(isGold ? '#FFFFFF' : '#3498db');
+                else group.material.color.set(isGold ? '#FFD700' : '#FF0033');
+            };
+            morph(groupGold, true); morph(groupRed, false);
+            
+            if(state === 'EXPLODE' && !isLocked) {
+                photoMeshes.forEach((m, i) => {
+                    m.visible = true;
+                    const ang = (Date.now()*0.001) + i * (Math.PI*2/5);
+                    m.position.set(Math.cos(ang)*75, Math.sin(Date.now()*0.002+i)*25, Math.sin(ang)*75);
+                    m.lookAt(camera.position);
+                });
+            } else { photoMeshes.forEach(m => m.visible = false); }
+            
+            if(state === 'TREE' && !isLocked) { groupGold.rotation.y += 0.01; groupRed.rotation.y += 0.01; }
+            else { groupGold.rotation.y *= 0.95; groupRed.rotation.y *= 0.95; }
+            renderer.render(scene, camera);
+        }
+
+        async function startSystem() {
+            const video = document.querySelector('.input_video');
+            const canvas = document.getElementById('camera-preview');
+            const ctx = canvas.getContext('2d');
+            canvas.width = 640; canvas.height = 480;
+
+            const hands = new Hands({locateFile: (f) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`});
+            hands.setOptions({ maxNumHands: 2, modelComplexity: 1, minDetectionConfidence: 0.6 });
+            
+            hands.onResults(res => {
+                ctx.save();
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(res.image, 0, 0, canvas.width, canvas.height);
+                ctx.restore();
+
+                if(isLocked) return;
+                if(res.multiHandLandmarks.length === 2) {
+                    const h1 = res.multiHandLandmarks[0], h2 = res.multiHandLandmarks[1];
+                    const dx1 = Math.abs(h1[8].x - h1[5].x), dy1 = Math.abs(h1[8].y - h1[5].y);
+                    const dx2 = Math.abs(h2[8].x - h2[5].x), dy2 = Math.abs(h2[8].y - h2[5].y);
+                    const isT = (dy1 > dx1*1.5 && dx2 > dy2*1.5) || (dx1 > dy1*1.5 && dy2 > dx2*1.5);
+                    if(isT) {
+                        state = 'T_SHAPE';
+                        if(!hasSeenWish) {
+                            lockTimer++;
+                            if(lockTimer > 30) { 
+                                isLocked = true;
+                                document.getElementById('final-content').classList.add('show-content');
+                                document.getElementById('status-guide').innerText = "✨ ĐÃ MỞ KHÓA BÍ MẬT GIÁNG SINH ✨";
+                                closeMsg();
+                            }
+                        }
+                    } else { state = 'HEART'; lockTimer = 0; }
+                } else if(res.multiHandLandmarks.length === 1) {
+                    const lm = res.multiHandLandmarks[0];
+                    state = Math.hypot(lm[8].x-lm[0].x, lm[8].y-lm[0].y) > 0.35 ? 'EXPLODE' : 'TREE';
+                    lockTimer = 0;
+                } else { state = 'TREE'; lockTimer = 0; }
+            });
+            new Camera(video, { onFrame: async () => await hands.send({image: video}), width: 640, height: 480 }).start();
+        }
+    </script>
+</body>
+</html>
